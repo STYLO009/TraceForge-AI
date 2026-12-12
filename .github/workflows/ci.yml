@@ -1,0 +1,102 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    name: Web — lint, typecheck, unit tests, build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+    env:
+      # Build-time placeholders (never real secrets; Prisma generate needs the keys present).
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+      DIRECT_URL: postgresql://ci:ci@localhost:5432/ci
+      AUTH_SECRET: ci-only-secret-not-a-real-key-0000000000000000
+      AUTH_URL: http://localhost:3000
+      APP_URL: http://localhost:3000
+      AI_SERVICE_TOKEN: ci-only-token-not-a-real-key-0000000000000000
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # bun install also runs the root postinstall (prisma generate)
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Generate Prisma client
+        run: bun run db:generate
+
+      - name: Lint
+        run: bun run lint
+
+      - name: Typecheck
+        run: bun run typecheck
+
+      - name: Unit tests (vitest)
+        run: bun run test
+
+      - name: Production build
+        run: bun run build
+
+  ai:
+    name: AI — ruff, pytest
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/ai
+    env:
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+      QDRANT_URL: http://localhost:6333
+      AI_SERVICE_TOKEN: ci-only-token-not-a-real-key-0000000000000000
+      LLM_BASE_URL: http://localhost:8081/v1
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: apps/ai/requirements.txt
+
+      - name: Install CPU torch + dependencies
+        run: |
+          pip install --upgrade pip
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements.txt
+
+      - name: Lint (ruff)
+        run: ruff check .
+
+      - name: Unit + contract tests (pytest)
+        run: python -m pytest -q
+
+  docker:
+    name: Docker images
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build web image
+        run: docker build -f apps/web/Dockerfile -t traceforge-web:ci .
+
+      - name: Build AI image
+        run: docker build -f apps/ai/Dockerfile -t traceforge-ai:ci .
+
+      - name: Validate compose file
+        run: docker compose config --quiet

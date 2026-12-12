@@ -1,0 +1,39 @@
+{
+  "name": "traceforge-ai",
+  "private": true,
+  "version": "0.1.0",
+  "description": "TraceForge AI — Detect. Investigate. Explain. Resolve. Autonomous incident intelligence platform.",
+  "license": "UNLICENSED",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "bun run --cwd apps/web dev",
+    "build": "bun run --cwd apps/web build",
+    "start": "bun run --cwd apps/web start",
+    "lint": "bun run --cwd apps/web lint",
+    "typecheck": "bun run --cwd apps/web typecheck",
+    "test": "bun run --cwd apps/web test",
+    "test:e2e": "bun run --cwd apps/web test:e2e",
+    "db:generate": "node scripts/db-generate.mjs",
+    "db:migrate": "bun run --cwd apps/web db:migrate",
+    "db:seed": "bun run --cwd apps/web db:seed",
+    "ai:dev": "node scripts/ai.mjs dev",
+    "ai:test": "node scripts/ai.mjs test",
+    "ai:lint": "node scripts/ai.mjs lint",
+    "smoke:auth": "node apps/web/tests/auth-smoke.mjs",
+    "smoke:oauth": "node apps/web/tests/oauth-flow.mjs",
+    "smoke:responsive": "node apps/web/tests/responsive-check.mjs",
+    "postinstall": "node scripts/db-generate.mjs --postinstall"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "trustedDependencies": [
+    "prisma",
+    "@prisma/client",
+    "@prisma/engines",
+    "esbuild"
+  ]
+}

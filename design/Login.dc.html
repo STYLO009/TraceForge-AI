@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TraceForge AI — Sign in</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+.tf{--bg:#070b1a;--panel:rgba(20,28,56,.62);--solid:#0e1530;--line:rgba(160,175,255,.14);--text:#eef1ff;--mute:#9ea8cc;--violet:#9b83ff;--btn:#6a48ee;--cyan:#3fd8f4;--warn:#f5c451;--crit:#ff9468;background:var(--bg);color:var(--text);font-family:Geist,system-ui,sans-serif;font-size:14px;line-height:1.5;min-height:100vh}
+.tf.light{--bg:#f4f6fc;--panel:rgba(255,255,255,.78);--solid:#fff;--line:rgba(20,30,80,.12);--text:#0b1230;--mute:#4d5779;--violet:#5733d6;--btn:#5b37e0;--cyan:#046a82;--warn:#775000;--crit:#a83a0a}
+.tf *{box-sizing:border-box}.tf h1,.tf h2,.tf h3,.tf p{margin:0}.tf h1,.tf h2{letter-spacing:-.035em;line-height:1.1}
+.tf a{color:var(--violet);text-decoration:none}.tf a:hover{text-decoration:underline}
+.glass{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px;backdrop-filter:blur(16px);min-width:0;animation:rise .45s ease both}
+.tf .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--text);font:500 14px Geist,system-ui,sans-serif;cursor:pointer;transition:transform .2s,border-color .2s;text-decoration:none}
+.tf .btn:hover{transform:translateY(-1px);border-color:var(--violet);text-decoration:none}
+.tf .btn.primary{background:var(--btn);border-color:var(--btn);color:#fff}
+.tf .btn.on{border-color:var(--violet);color:var(--violet)}
+.tf .btn.crit{color:var(--crit)}
+.field{width:100%;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--solid);color:var(--text);font:400 14px Geist,system-ui,sans-serif}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:2px 10px;border-radius:99px;border:1px solid currentColor;font:500 12px 'Geist Mono',monospace;white-space:nowrap}
+.mono{font-family:'Geist Mono',monospace}.mute{color:var(--mute)}.cyan{color:var(--cyan)}.warn{color:var(--warn)}.crit{color:var(--crit)}.violet{color:var(--violet)}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:12px}.between{justify-content:space-between}.col{display:flex;flex-direction:column;gap:14px;min-width:0}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(12,minmax(0,1fr))}
+.s3{grid-column:span 3}.s4{grid-column:span 4}.s5{grid-column:span 5}.s6{grid-column:span 6}.s7{grid-column:span 7}.s8{grid-column:span 8}.s12{grid-column:span 12}
+.track{height:8px;border-radius:9px;background:var(--line);overflow:hidden}.track i{display:block;height:100%;border-radius:9px;transition:width .5s}
+.tf canvas{display:block;width:100%;touch-action:pan-y;cursor:pointer}
+.tf :focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes pulse{50%{opacity:.3}}
+.live{width:8px;height:8px;border-radius:9px;background:var(--cyan);animation:pulse 1.8s infinite;display:inline-block}
+@media(max-width:1000px){.s3{grid-column:span 6}.s4,.s5,.s6,.s7,.s8{grid-column:span 12}}
+@media(max-width:600px){.s3{grid-column:span 12}.hide-sm{display:none}}
+@media(prefers-reduced-motion:reduce){.tf *{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+
+<div class="tf {{ theme }}" style="display:flex;flex-wrap:wrap">
+ <section class="col between" aria-label="TraceForge AI" style="flex:1 1 480px;padding:28px;border-right:1px solid var(--line);justify-content:space-between">
+  <div class="row between"><a href="Main.dc.html" style="color:var(--text)"><span style="display:inline-flex;align-items:center;gap:10px;font-weight:600;font-size:16px"><svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true"><path d="M14 2l10.4 6v12L14 26 3.6 20V8z" stroke="var(--violet)" stroke-width="1.6"></path><path d="M8 17l4-6 4 5 4-7" stroke="var(--cyan)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg><span>TraceForge AI</span></span></a><button class="btn" onClick="{{ toggle }}">{{ themeLabel }}</button></div>
+  <canvas ref="{{ setOrb }}" onPointerMove="{{ move }}" onPointerLeave="{{ leave }}" onClick="{{ burst }}" style="height:520px" role="img" aria-label="Interactive 3D neural orb that follows the pointer"></canvas>
+  <div class="col" style="gap:6px;text-align:center"><h2 style="font-size:26px">Every incident leaves a trace.</h2><p class="mute">Move across the orb, or click it to send a pulse.</p></div>
+ </section>
+ <main style="flex:1 1 420px;display:flex;align-items:center;justify-content:center;padding:32px 20px">
+  <div class="glass col" style="width:100%;max-width:420px;padding:32px;gap:18px">
+   <div class="row" role="group" aria-label="Account mode" style="gap:8px"><button class="btn {{ inCls }}" style="flex:1" aria-pressed="{{ isIn }}" onClick="{{ goIn }}">Sign in</button><button class="btn {{ upCls }}" style="flex:1" aria-pressed="{{ isUp }}" onClick="{{ goUp }}">Sign up</button></div>
+   <sc-if value="{{ isIn }}" hint-placeholder-val="{{ true }}"><div class="col" style="gap:4px;animation:rise .35s ease"><h1 style="font-size:30px">Welcome back</h1><p class="mute">Sign in to your command center.</p></div></sc-if>
+   <sc-if value="{{ isUp }}" hint-placeholder-val="{{ false }}"><div class="col" style="gap:4px;animation:rise .35s ease"><h1 style="font-size:30px">Create your workspace</h1><p class="mute">Connect your first service in the next step.</p></div></sc-if>
+   <button class="btn" onClick="{{ google }}">Continue with Google</button>
+   <button class="btn" onClick="{{ github }}">Continue with GitHub</button>
+   <div class="row mute" style="flex-wrap:nowrap"><span style="flex:1;height:1px;background:var(--line)"></span>or use email<span style="flex:1;height:1px;background:var(--line)"></span></div>
+   <form class="col" onSubmit="{{ submit }}" noValidate="{{ true }}">
+    <sc-if value="{{ isUp }}" hint-placeholder-val="{{ false }}"><div style="animation:rise .35s ease"><label for="nm">Full name</label><input class="field" id="nm" type="text" autocomplete="name"></div></sc-if>
+    <div><label for="em">Work email</label><input class="field" id="em" type="email" autocomplete="email" placeholder="you@company.com" value="{{ email }}" onChange="{{ setEmail }}"></div>
+    <div><label for="pw">Password</label><div class="row" style="flex-wrap:nowrap;gap:8px"><input class="field" id="pw" type="{{ pwType }}" value="{{ pw }}" onChange="{{ setPw }}"><button type="button" class="btn" onClick="{{ showPw }}">{{ pwLabel }}</button></div></div>
+    <p role="status" class="cyan" style="min-height:21px">{{ msg }}</p>
+    <button type="submit" class="btn primary">{{ cta }}</button>
+   </form>
+   <p class="mute" style="font-size:12px;text-align:center">Design prototype: nothing you type is sent or stored. <a href="App.dc.html">Open the demo dashboard</a></p>
+  </div>
+ </main>
+</div>
+
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":860}}'>
+
+function savedTheme(){try{return localStorage.getItem('tf-theme')||'dark'}catch(e){return 'dark'}}
+function saveTheme(t){try{localStorage.setItem('tf-theme',t)}catch(e){}}
+const still=()=>window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function prep(cv){const d=Math.min(window.devicePixelRatio||1,2),w=cv.clientWidth,h=cv.clientHeight;if(cv.width!==Math.round(w*d)||cv.height!==Math.round(h*d)){cv.width=Math.round(w*d);cv.height=Math.round(h*d)}const c=cv.getContext('2d');c.setTransform(d,0,0,d,0,0);c.clearRect(0,0,w,h);const s=getComputedStyle(cv),v=n=>s.getPropertyValue(n).trim();return{c,w,h,violet:v('--violet'),cyan:v('--cyan'),crit:v('--crit'),warn:v('--warn'),text:v('--text'),mute:v('--mute')}}
+function proj(p,a,t,scale,w,h){const x=p[0]*Math.cos(a)-p[2]*Math.sin(a),z=p[0]*Math.sin(a)+p[2]*Math.cos(a),y=p[1]*Math.cos(t)-z*Math.sin(t),z2=p[1]*Math.sin(t)+z*Math.cos(t),k=3.4/(3.4+z2);return[w/2+x*k*scale,h/2+y*k*scale,k,z2]}
+const ORB=Array.from({length:130},(_,i)=>{const y=1-2*(i+.5)/130,r=Math.sqrt(1-y*y),a=i*2.39996;return[Math.cos(a)*r,y,Math.sin(a)*r]});
+const LINKS=[];ORB.forEach((p,i)=>ORB.forEach((q,j)=>{if(j>i&&Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])<.37)LINKS.push([i,j])}));
+function drawOrb(cv,time,mx,my,energy){const g=prep(cv),c=g.c,sc=Math.min(g.w,g.h)*.38,a=time*.00018*(1+energy)+mx,t=-.25+my;const P=ORB.map((p,i)=>{const b=1+Math.sin(time*.002+i)*.025*(1+energy*3);return proj([p[0]*b,p[1]*b,p[2]*b],a,t,sc,g.w,g.h)});c.lineWidth=1;LINKS.forEach(([i,j],n)=>{c.globalAlpha=Math.max(.05,.34-P[i][3]*.25);c.strokeStyle=n%9?g.violet:g.cyan;c.beginPath();c.moveTo(P[i][0],P[i][1]);c.lineTo(P[j][0],P[j][1]);c.stroke()});P.forEach((p,i)=>{c.globalAlpha=Math.max(.2,.75-p[3]*.45);c.fillStyle=i%7?g.violet:g.cyan;c.beginPath();c.arc(p[0],p[1],1.8*p[2],0,7);c.fill()});c.globalAlpha=1}
+const SVC=[
+{id:'edge',n:'edge-gateway',p:[-1.5,-.35,0],s:'ok',lat:'38 ms',err:'0.02%',load:41},
+{id:'auth',n:'auth-service',p:[-.65,-.75,.75],s:'ok',lat:'52 ms',err:'0.05%',load:33},
+{id:'checkout',n:'checkout-api',p:[-.45,.05,-.35],s:'crit',lat:'2,840 ms',err:'7.4%',load:92},
+{id:'catalog',n:'catalog-api',p:[-.35,.35,.85],s:'ok',lat:'88 ms',err:'0.11%',load:47},
+{id:'payments',n:'payments',p:[.55,-.65,-.55],s:'warn',lat:'640 ms',err:'1.9%',load:68},
+{id:'queue',n:'event-queue',p:[.65,-.1,.55],s:'ok',lat:'12 ms',err:'0.00%',load:29},
+{id:'pg',n:'postgres-primary',p:[.6,.6,-.35],s:'crit',lat:'1,910 ms',err:'4.1%',load:97},
+{id:'redis',n:'redis-cache',p:[-1.15,.65,-.1],s:'ok',lat:'3 ms',err:'0.01%',load:36},
+{id:'worker',n:'order-worker',p:[1.5,.15,.1],s:'warn',lat:'410 ms',err:'0.8%',load:71}];
+const EDG=[['edge','auth'],['edge','checkout'],['edge','catalog'],['checkout','payments'],['checkout','pg'],['checkout','queue'],['catalog','redis'],['catalog','pg'],['queue','worker'],['worker','pg'],['checkout','redis'],['auth','queue']];
+function drawTwin(cv,time,rot,sel,hot){const g=prep(cv),c=g.c,sc=Math.min(g.w/3.7,g.h/2.3),a=rot+(still()?0:Math.sin(time*.00025)*.35),t=-.32;const pr=p=>proj(p,a,t,sc,g.w,g.h);c.strokeStyle=g.violet;c.lineWidth=1;c.globalAlpha=.13;for(let i=-4;i<=4;i++){[[[i*.4,1,-1.2],[i*.4,1,1.2]],[[-1.6,1,i*.3],[1.6,1,i*.3]]].forEach(l=>{const u=pr(l[0]),v=pr(l[1]);c.beginPath();c.moveTo(u[0],u[1]);c.lineTo(v[0],v[1]);c.stroke()})}const P={};SVC.forEach(s=>P[s.id]=pr(s.p));EDG.forEach(([x,y],i)=>{const u=P[x],v=P[y],bad=(x==='checkout'&&y==='pg')||(x==='worker'&&y==='pg');c.globalAlpha=bad?.85:.35;c.strokeStyle=bad&&hot?g.crit:g.violet;c.beginPath();c.moveTo(u[0],u[1]);c.lineTo(v[0],v[1]);c.stroke();const f=still()?.5:(time*.00035+i*.17)%1;c.globalAlpha=.95;c.fillStyle=g.cyan;c.beginPath();c.arc(u[0]+(v[0]-u[0])*f,u[1]+(v[1]-u[1])*f,2,0,7);c.fill()});const hits=[];SVC.slice().sort((x,y)=>P[y.id][3]-P[x.id][3]).forEach(s=>{const[x,y,k]=P[s.id],r=11*k,st=hot?s.s:'ok',col=st==='crit'?g.crit:st==='warn'?g.warn:g.cyan;c.globalAlpha=.16;c.fillStyle=col;c.beginPath();c.arc(x,y,r*(st==='crit'&&!still()?2+Math.sin(time*.004)*.35:1.8),0,7);c.fill();c.globalAlpha=1;c.beginPath();if(st==='crit'){c.moveTo(x,y-r);c.lineTo(x+r,y);c.lineTo(x,y+r);c.lineTo(x-r,y);c.closePath()}else if(st==='warn'){c.moveTo(x,y-r);c.lineTo(x+r,y+r*.8);c.lineTo(x-r,y+r*.8);c.closePath()}else c.arc(x,y,r*.8,0,7);c.fill();if(sel===s.id){c.strokeStyle=g.text;c.lineWidth=1.5;c.beginPath();c.arc(x,y,r+7,0,7);c.stroke()}if(g.w>460||sel===s.id){c.fillStyle=sel===s.id?g.text:g.mute;c.font='500 11px Geist Mono, monospace';c.textAlign='center';c.fillText(s.n,x,y+r+16)}hits.push([s.id,x,y])});return hits}
+
+
+class Component extends DCLogic {
+ state={theme:savedTheme(),mode:'in',email:'',pw:'',show:false,msg:''}; mx=0; my=0; e=0;
+ setOrb=el=>{this.orb=el};
+ componentDidMount(){const f=t=>{this.e*=.97;if(this.orb)drawOrb(this.orb,still()?0:t,this.mx,this.my,this.e);this.raf=requestAnimationFrame(f)};this.raf=requestAnimationFrame(f)}
+ componentWillUnmount(){cancelAnimationFrame(this.raf)}
+ renderVals(){const s=this.state,up=s.mode==='up';
+ const demo=n=>()=>{this.e=1;this.setState({msg:n+' OAuth connects here. Use the demo link below.'})};
+ return{theme:s.theme,themeLabel:s.theme==='dark'?'Light':'Dark',setOrb:this.setOrb,isIn:!up,isUp:up,inCls:up?'':'on',upCls:up?'on':'',
+ goIn:()=>this.setState({mode:'in',msg:''}),goUp:()=>this.setState({mode:'up',msg:''}),email:s.email,pw:s.pw,msg:s.msg,
+ setEmail:e=>this.setState({email:e.target.value}),setPw:e=>this.setState({pw:e.target.value}),pwType:s.show?'text':'password',pwLabel:s.show?'Hide':'Show',showPw:()=>this.setState({show:!s.show}),
+ cta:up?'Create workspace':'Sign in',google:demo('Google'),github:demo('GitHub'),
+ submit:e=>{e.preventDefault();const ok=/.+@.+\..+/.test(s.email)&&s.pw.length>=8;this.e=1;this.setState({msg:ok?'Looks good. Use the demo link below to continue.':'Enter a valid email and at least 8 characters.'})},
+ toggle:()=>{const n=s.theme==='dark'?'light':'dark';saveTheme(n);this.setState({theme:n})},
+ move:e=>{const r=e.currentTarget.getBoundingClientRect();this.mx=((e.clientX-r.left)/r.width-.5)*1.6;this.my=(e.clientY-r.top)/r.height-.5},
+ leave:()=>{this.mx=0;this.my=0},burst:()=>{this.e=1.5}}}
+}
+
+</script>
+</body>
+</html>

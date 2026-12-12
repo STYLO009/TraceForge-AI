@@ -1,0 +1,30 @@
+[project]
+name = "traceforge-ai"
+version = "0.1.0"
+description = "TraceForge AI — FastAPI service: ML anomaly detection, LangGraph agents, hybrid RAG, explainability"
+requires-python = ">=3.12"
+readme = "README.md"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+pythonpath = ["."]
+filterwarnings = [
+  "ignore::DeprecationWarning",
+  "ignore::UserWarning",
+]
+markers = [
+  "slow: tests that train models or download embeddings",
+  "integration: tests requiring Postgres/Qdrant (skipped when unavailable)",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+ignore = ["E501", "B008"]  # B008: FastAPI's Depends() in defaults is idiomatic
+
+[tool.uvicorn]
+factory = false

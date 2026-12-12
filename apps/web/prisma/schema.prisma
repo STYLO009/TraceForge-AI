@@ -1,0 +1,429 @@
+// ============================================================================
+// TRACEFORGE AI — canonical data model (Prisma owns PostgreSQL migrations).
+// Mirrored by apps/ai/app/db/models.py (SQLAlchemy) — keep in lockstep;
+// tests/test_schema_parity.py guards table names.
+// ============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Auth.js core
+// ---------------------------------------------------------------------------
+
+model User {
+  id            String    @id @default(uuid()) @db.Uuid
+  email         String    @unique
+  name          String?
+  image         String?
+  emailVerified DateTime? @db.Timestamptz
+  passwordHash  String?   @map("password_hash")
+  isActive      Boolean   @default(true) @map("is_active")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  accounts           Account[]
+  sessions           Session[]
+  memberships        Membership[]
+  passwordResetTokens PasswordResetToken[]
+
+  @@map("users")
+}
+
+model Account {
+  id                String  @id @default(uuid()) @db.Uuid
+  userId            String  @map("user_id") @db.Uuid
+  provider          String
+  providerAccountId String  @map("provider_account_id")
+  type              String
+  refreshToken      String? @map("refresh_token")
+  accessToken       String? @map("access_token")
+  expiresAt         Int?    @map("expires_at")
+  tokenType         String? @map("token_type")
+  scope             String?
+  idToken           String? @map("id_token")
+  sessionState      String? @map("session_state")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@map("accounts")
+}
+
+model Session {
+  id           String   @id @default(uuid()) @db.Uuid
+  sessionToken String   @unique @map("session_token")
+  userId       String   @map("user_id") @db.Uuid
+  expires      DateTime @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+model VerificationToken {
+  identifier String
+  token      String
+  expires    DateTime @db.Timestamptz
+
+  @@unique([identifier, token])
+  @@map("verification_tokens")
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  token     String    @unique
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz
+  usedAt    DateTime? @map("used_at") @db.Timestamptz
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("password_reset_tokens")
+}
+
+// ---------------------------------------------------------------------------
+// Workspaces + RBAC
+// ---------------------------------------------------------------------------
+
+model Workspace {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String
+  slug      String   @unique
+  settings  Json     @default("{}")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  memberships   Membership[]
+  services      Service[]
+  incidents     Incident[]
+  knowledgeDocs KnowledgeDoc[]
+  reports       Report[]
+  agentRuns     AgentRun[]
+  approvals     Approval[]
+  auditLogs     AuditLog[]
+  predictions   Prediction[]
+  telemetry     TelemetryPoint[]
+  whatIfs       WhatIfSimulation[]
+
+  @@map("workspaces")
+}
+
+model Membership {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  workspaceId String   @map("workspace_id") @db.Uuid
+  role        String   @default("MEMBER") // OWNER | ADMIN | MEMBER | VIEWER
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, workspaceId])
+  @@map("memberships")
+}
+
+// ---------------------------------------------------------------------------
+// Infrastructure topology + incidents
+// ---------------------------------------------------------------------------
+
+model Service {
+  id          String    @id @default(uuid()) @db.Uuid
+  workspaceId String    @map("workspace_id") @db.Uuid
+  name        String
+  kind        String    @default("service") // service | db | queue | cache | gateway
+  tier        String    @default("tier3")
+  status      String    @default("healthy") // healthy | degraded | critical
+  position    Float[] // 3D coordinates for the digital twin
+  meta        Json      @default("{}")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  workspace  Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  incidents  Incident[]
+  telemetry  TelemetryPoint[]
+  predictions Prediction[]
+
+  @@unique([workspaceId, name])
+  @@map("services")
+}
+
+model Incident {
+  id                String    @id @default(uuid()) @db.Uuid
+  workspaceId       String    @map("workspace_id") @db.Uuid
+  identifier        String // INC-2041
+  title             String
+  description       String?
+  severity          String    @default("SEV-3") // SEV-1..SEV-4
+  status            String    @default("OPEN") // OPEN | INVESTIGATING | AWAITING_APPROVAL | MONITORING | RESOLVED | CLOSED
+  serviceId         String?   @map("service_id") @db.Uuid
+  affectedServices  String[]  @map("affected_services")
+  rootCause         String?   @map("root_cause")
+  hypotheses        Json?
+  detectedAt        DateTime? @map("detected_at") @db.Timestamptz
+  resolvedAt        DateTime? @map("resolved_at") @db.Timestamptz
+  simulated         Boolean   @default(true)
+  source            String    @default("simulated-otel")
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  workspace    Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  service      Service?      @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  predictions  Prediction[]
+  agentRuns    AgentRun[]
+  reports      Report[]
+
+  @@unique([workspaceId, identifier])
+  @@map("incidents")
+}
+
+// ---------------------------------------------------------------------------
+// Telemetry + ML
+// ---------------------------------------------------------------------------
+
+model TelemetryPoint {
+  id          String   @id @default(uuid()) @db.Uuid
+  workspaceId String   @map("workspace_id") @db.Uuid
+  serviceId   String   @map("service_id") @db.Uuid
+  metric      String // latency_p99_ms | error_rate | cpu_pct | memory_pct | queue_lag | pool_utilization | rps | cache_hit_ratio
+  value       Float
+  ts          DateTime @db.Timestamptz
+  labels      Json?
+  simulated   Boolean  @default(true)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  service   Service   @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, serviceId, metric, ts])
+  @@map("telemetry_points")
+}
+
+model Prediction {
+  id                 String   @id @default(uuid()) @db.Uuid
+  workspaceId        String   @map("workspace_id") @db.Uuid
+  incidentId         String?  @map("incident_id") @db.Uuid
+  serviceId          String?  @map("service_id") @db.Uuid
+  modelName          String   @map("model_name")
+  modelVersion       String   @map("model_version")
+  score              Float // anomaly probability / risk in [0, 1]
+  isAnomaly          Boolean  @default(false) @map("is_anomaly")
+  inferenceLatencyMs Float?   @map("inference_latency_ms")
+  features           Json     @default("{}")
+  topFeatures        Json?    @map("top_features")
+  simulated          Boolean  @default(true)
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  workspace   Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  incident    Incident?   @relation(fields: [incidentId], references: [id], onDelete: SetNull)
+  service     Service?    @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  explanations Explanation[]
+
+  @@index([workspaceId, createdAt])
+  @@map("predictions")
+}
+
+model Explanation {
+  id            String   @id @default(uuid()) @db.Uuid
+  predictionId  String   @map("prediction_id") @db.Uuid
+  method        String // shap | counterfactual | feature_importance
+  baseValue     Float?   @map("base_value")
+  contributions Json     @default("[]")
+  summary       String?
+  meta          Json     @default("{}")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  prediction Prediction @relation(fields: [predictionId], references: [id], onDelete: Cascade)
+
+  @@map("explanations")
+}
+
+// ---------------------------------------------------------------------------
+// Agentic workflow (LangGraph)
+// ---------------------------------------------------------------------------
+
+model AgentRun {
+  id           String    @id @default(uuid()) @db.Uuid
+  workspaceId  String    @map("workspace_id") @db.Uuid
+  incidentId   String?   @map("incident_id") @db.Uuid
+  graphName    String    @default("incident-investigation") @map("graph_name")
+  status       String    @default("RUNNING") // QUEUED | RUNNING | AWAITING_APPROVAL | APPROVED | REJECTED | COMPLETED | FAILED
+  currentNode  String?   @map("current_node")
+  state        Json      @default("{}")
+  llmModel     String?   @map("llm_model")
+  tokensUsed   Int       @default(0) @map("tokens_used")
+  error        String?
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  completedAt  DateTime? @map("completed_at") @db.Timestamptz
+
+  workspace  Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  incident   Incident?         @relation(fields: [incidentId], references: [id], onDelete: SetNull)
+  executions AgentExecution[]
+  approvals  Approval[]
+  reports    Report[]
+
+  @@index([workspaceId, createdAt])
+  @@map("agent_runs")
+}
+
+model AgentExecution {
+  id         String    @id @default(uuid()) @db.Uuid
+  runId      String    @map("run_id") @db.Uuid
+  node       String
+  seq        Int       @default(1)
+  status     String    @default("OK") // OK | RETRY | ERROR | SKIPPED
+  input      Json?
+  output     Json?
+  error      String?
+  retries    Int       @default(0)
+  startedAt  DateTime  @default(now()) @map("started_at") @db.Timestamptz
+  finishedAt DateTime? @map("finished_at") @db.Timestamptz
+  durationMs Float?    @map("duration_ms")
+
+  run AgentRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@unique([runId, node, seq])
+  @@map("agent_executions")
+}
+
+model Approval {
+  id            String    @id @default(uuid()) @db.Uuid
+  runId         String    @map("run_id") @db.Uuid
+  workspaceId   String    @map("workspace_id") @db.Uuid
+  actionType    String    @map("action_type") // rollback_deployment | scale_service | restart_service | ...
+  actionPayload Json      @default("{}") @map("action_payload")
+  riskLevel     String    @default("HIGH") @map("risk_level")
+  status        String    @default("PENDING") // PENDING | APPROVED | REJECTED
+  requestedAt   DateTime  @default(now()) @map("requested_at") @db.Timestamptz
+  requestedBy   String    @default("agent") @map("requested_by")
+  decidedAt     DateTime? @map("decided_at") @db.Timestamptz
+  decidedBy     String?   @map("decided_by") @db.Uuid
+  decisionReason String?  @map("decision_reason")
+
+  run       AgentRun  @relation(fields: [runId], references: [id], onDelete: Cascade)
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, status])
+  @@map("approvals")
+}
+
+// ---------------------------------------------------------------------------
+// Reports / knowledge / audit
+// ---------------------------------------------------------------------------
+
+model Report {
+  id          String    @id @default(uuid()) @db.Uuid
+  workspaceId String    @map("workspace_id") @db.Uuid
+  incidentId  String?   @map("incident_id") @db.Uuid
+  runId       String?   @map("run_id") @db.Uuid
+  kind        String    @default("POSTMORTEM") // POSTMORTEM | WEEKLY | EXECUTIVE | INCIDENT
+  title       String
+  contentMd   String    @default("") @map("content_md")
+  status      String    @default("DRAFT") // DRAFT | REVIEW | FINAL
+  createdBy   String?   @map("created_by") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  incident  Incident? @relation(fields: [incidentId], references: [id], onDelete: SetNull)
+  run       AgentRun? @relation(fields: [runId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, createdAt])
+  @@map("reports")
+}
+
+model KnowledgeDoc {
+  id              String   @id @default(uuid()) @db.Uuid
+  workspaceId     String   @map("workspace_id") @db.Uuid
+  title           String
+  kind            String   @default("GUIDE") // RUNBOOK | POSTMORTEM | GUIDE | LOG | DOC
+  source          String?
+  content         String   @default("")
+  status          String   @default("READY") // PENDING | READY | FAILED
+  chunkCount      Int      @default(0) @map("chunk_count")
+  qdrantCollection String? @map("qdrant_collection")
+  simulated       Boolean  @default(true)
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, kind])
+  @@map("knowledge_docs")
+}
+
+model AuditLog {
+  id          String   @id @default(uuid()) @db.Uuid
+  workspaceId String?  @map("workspace_id") @db.Uuid
+  userId      String?  @map("user_id") @db.Uuid
+  action      String // auth.login | incident.approve | agent.run | ...
+  entity      String?
+  entityId    String?  @map("entity_id")
+  meta        Json?
+  ip          String?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, createdAt])
+  @@map("audit_logs")
+}
+
+// ---------------------------------------------------------------------------
+// Model registry (ML + quantized LLM artifacts)
+// ---------------------------------------------------------------------------
+
+model ModelRegistry {
+  id                    String   @id @default(uuid()) @db.Uuid
+  name                  String
+  version               String
+  kind                  String // xgboost | random_forest | isolation_forest | autoencoder
+  task                  String   @default("anomaly_detection")
+  metrics               Json     @default("{}")
+  artifactPath          String   @map("artifact_path")
+  featureNames          String[] @map("feature_names")
+  trainingConfig        Json     @default("{}") @map("training_config")
+  trainingIncidentCount Int      @default(0) @map("training_incident_count")
+  isProduction          Boolean  @default(false) @map("is_production")
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@unique([name, version])
+  @@map("model_registry")
+}
+
+model LlmModel {
+  id            String   @id @default(uuid()) @db.Uuid
+  name          String   @unique
+  file          String
+  quantization  String // Q4_K_M | Q8_0 | F16 | ...
+  paramsB       Float?   @map("params_b")
+  sizeMb        Float?   @map("size_mb")
+  metrics       Json     @default("{}") // perplexity | tok_per_s | ...
+  status        String   @default("registered")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@map("llm_models")
+}
+
+model WhatIfSimulation {
+  id          String   @id @default(uuid()) @db.Uuid
+  workspaceId String   @map("workspace_id") @db.Uuid
+  incidentId  String?  @map("incident_id") @db.Uuid
+  userId      String?  @map("user_id") @db.Uuid
+  input       Json     @default("{}")
+  output      Json     @default("{}")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, createdAt])
+  @@map("whatif_simulations")
+}

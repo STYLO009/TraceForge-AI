@@ -1,0 +1,196 @@
+# ============================================================================
+# TRACEFORGE AI — Docker Compose (dev + prod profiles)
+#
+# Host ports (local PostgreSQL already uses 5432/5433 and other projects use
+# 3000/8080 on this machine — TraceForge avoids those):
+#   web 3001 · ai 8000 · postgres 5434 · qdrant 6333 · llm 8081
+#
+# Usage:
+#   docker compose up -d postgres qdrant          # data layer only (local dev)
+#   docker compose --profile app up -d --build    # full stack
+#   docker compose --profile llm up -d            # + local llama.cpp GGUF server
+#   docker compose --profile tools run --rm migrate
+# ============================================================================
+
+name: traceforge
+
+x-common-env: &common-env
+  # Simulated telemetry is flagged in every record — never disable silently.
+  TELEMETRY_SIMULATED: "true"
+  DATA_SOURCE_LABEL: simulated-opentelemetry-microservices
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: traceforge
+      POSTGRES_PASSWORD: traceforge
+      POSTGRES_DB: traceforge
+    ports:
+      - "5434:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U traceforge -d traceforge"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks: [traceforge]
+
+  qdrant:
+    image: qdrant/qdrant:v1.12.4
+    restart: unless-stopped
+    ports:
+      - "6333:6333"
+      - "6334:6334"
+    volumes:
+      - qdrant_data:/qdrant/storage
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c ':> /dev/tcp/127.0.0.1/6333' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    networks: [traceforge]
+
+  web:
+    profiles: ["app"]
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "3001:3000"
+    environment:
+      <<: *common-env
+      NODE_ENV: production
+      APP_URL: http://localhost:3001
+      AUTH_URL: http://localhost:3001
+      AUTH_SECRET: ${AUTH_SECRET:?set AUTH_SECRET in .env}
+      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:?set AI_SERVICE_TOKEN in .env}
+      AI_BASE_URL: http://ai:8000
+      DATABASE_URL: postgresql://traceforge:traceforge@postgres:5432/traceforge
+      DIRECT_URL: postgresql://traceforge:traceforge@postgres:5432/traceforge
+      QDRANT_URL: http://qdrant:6333
+      LLM_BASE_URL: ${LLM_BASE_URL:-http://llm:8080/v1}
+      LLM_API_KEY: ${LLM_API_KEY:-local-no-key}
+      LLM_MODEL: ${LLM_MODEL:-qwen2.5-0.5b-instruct-q4_k_m.gguf}
+      AUTH_GOOGLE_ID: ${AUTH_GOOGLE_ID:-}
+      AUTH_GOOGLE_SECRET: ${AUTH_GOOGLE_SECRET:-}
+      AUTH_GITHUB_ID: ${AUTH_GITHUB_ID:-}
+      AUTH_GITHUB_SECRET: ${AUTH_GITHUB_SECRET:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ai:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    networks: [traceforge]
+
+  ai:
+    profiles: ["app"]
+    build:
+      context: .
+      dockerfile: apps/ai/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      <<: *common-env
+      ENVIRONMENT: production
+      DATABASE_URL: postgresql://traceforge:traceforge@postgres:5432/traceforge
+      QDRANT_URL: http://qdrant:6333
+      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:?set AI_SERVICE_TOKEN in .env}
+      AUTH_SECRET: ${AUTH_SECRET:?set AUTH_SECRET in .env}
+      LLM_BASE_URL: ${LLM_BASE_URL:-http://llm:8080/v1}
+      LLM_API_KEY: ${LLM_API_KEY:-local-no-key}
+      LLM_MODEL: ${LLM_MODEL:-qwen2.5-0.5b-instruct-q4_k_m.gguf}
+      LLM_PROVIDER_ORDER: ${LLM_PROVIDER_ORDER:-huggingface,local,openrouter}
+      HF_TOKEN: ${HF_TOKEN:-}
+      HF_CHAT_MODEL: ${HF_CHAT_MODEL:-meta-llama/Llama-3.3-70B-Instruct}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENROUTER_MODEL: ${OPENROUTER_MODEL:-meta-llama/llama-3.3-70b-instruct}
+      SIMULATOR_ENABLED: "true"
+      SIMULATOR_SEED: "42"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      qdrant:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/health', timeout=3).status==200 else 1)"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    networks: [traceforge]
+
+  # Local-first LLM (llama.cpp, GGUF 4-bit). Model files live in ./models
+  # (create via: powershell -File scripts/download-model.ps1)
+  llm:
+    profiles: ["llm"]
+    image: ghcr.io/ggml-org/llama.cpp:server
+    restart: unless-stopped
+    ports:
+      - "8081:8080"
+    volumes:
+      - ./models:/models:ro
+    command:
+      - "--model"
+      - "/models/${LLM_MODEL:-qwen2.5-0.5b-instruct-q4_k_m.gguf}"
+      - "--host"
+      - "0.0.0.0"
+      - "--port"
+      - "8080"
+      - "--ctx-size"
+      - "4096"
+      - "--parallel"
+      - "2"
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c ':> /dev/tcp/127.0.0.1/8080' || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+    networks: [traceforge]
+
+  # One-shot: prisma migrate deploy (docker compose --profile tools run --rm migrate)
+  migrate:
+    profiles: ["tools"]
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    command: ["sh", "-c", "cd apps/web && npx prisma migrate deploy"]
+    environment:
+      DATABASE_URL: postgresql://traceforge:traceforge@postgres:5432/traceforge
+      DIRECT_URL: postgresql://traceforge:traceforge@postgres:5432/traceforge
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [traceforge]
+
+  # One-shot: seed demo workspace (docker compose --profile tools run --rm seed)
+  seed:
+    profiles: ["tools"]
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    command: ["sh", "-c", "cd apps/web && npx tsx prisma/seed.ts"]
+    environment:
+      DATABASE_URL: postgresql://traceforge:traceforge@postgres:5432/traceforge
+      DIRECT_URL: postgresql://traceforge:traceforge@postgres:5432/traceforge
+      AUTH_SECRET: ${AUTH_SECRET:-dev-secret}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [traceforge]
+
+networks:
+  traceforge:
+    driver: bridge
+
+volumes:
+  pgdata:
+  qdrant_data:

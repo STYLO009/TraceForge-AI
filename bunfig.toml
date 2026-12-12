@@ -1,0 +1,4 @@
+[install]
+# Hoisted layout (npm-compatible): isolated/symlinked layouts break
+# Next.js standalone output tracing on Windows (EPERM on symlink copy).
+linker = "hoisted"
