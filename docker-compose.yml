@@ -162,6 +162,7 @@ services:
     build:
       context: .
       dockerfile: apps/web/Dockerfile
+      target: tools
     command: ["sh", "-c", "cd apps/web && npx prisma migrate deploy"]
     environment:
       DATABASE_URL: postgresql://traceforge:traceforge@postgres:5432/traceforge
@@ -177,6 +178,7 @@ services:
     build:
       context: .
       dockerfile: apps/web/Dockerfile
+      target: tools
     command: ["sh", "-c", "cd apps/web && npx tsx prisma/seed.ts"]
     environment:
       DATABASE_URL: postgresql://traceforge:traceforge@postgres:5432/traceforge

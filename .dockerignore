@@ -10,9 +10,11 @@ design
 docs
 *.md
 !README.md
-.env
-.env.*
-!.env.example
+# Secrets: exclude at EVERY depth (a bare `.env` pattern only matched the
+# context root — apps/web/.env was being baked into the image).
+**/.env
+**/.env.*
+!**/.env.example
 apps/ai/artifacts
 coverage
 playwright-report

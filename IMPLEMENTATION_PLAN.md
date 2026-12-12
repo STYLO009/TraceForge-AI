@@ -261,6 +261,32 @@ blur budget, motion springs, honesty rules).
       **oauth-flow 9/9** (Google + GitHub hand-off) · visual QA screenshots in
       `apps/web/tests/.qa/` (dark/light desktop + mobile, incl. `/twin` and investigate detail)
 
+### CI repair — web image build (npm → Bun)  **[completed 2026-12-12]**
+
+`Build web image` failed on ref `8d92420`: `apps/web/Dockerfile` was still npm-era
+(`COPY package.json package-lock.json`, `npm ci`) while the repo locks with `bun.lock`.
+
+- [x] `apps/web/Dockerfile` rewritten multi-stage for Bun: `oven/bun:1.4.2-alpine` binary
+      copied into a `node:22-alpine` **deps** stage → `bun install --frozen-lockfile` →
+      **builder** (`npx prisma generate`, `next build` standalone) → **tools** (compose
+      `migrate`/`seed`) → lean **runner** (316 MB, non-root, `migrate deploy` on boot)
+- [x] Builder copies the root manifest + `bun.lock`: Next/Turbopack infers the workspace
+      root by searching upward for a lockfile — without it the root became `apps/web`,
+      deps are hoisted to `/repo`, and the build died with `Next.js package not found`
+- [x] `scripts/docker-prisma-closure.mjs`: walks the installed prisma CLI closure
+      (33 packages, dependencies only, fails loudly if unresolvable) for the slim runner,
+      and writes a **relative POSIX `.bin/prisma` shim** — bun's absolute symlink pointed
+      at `/repo/...` and broke inside the runner image
+- [x] `.dockerignore`: `**/.env` / `**/.env.*` — a bare `.env` only matched the context
+      root, so `apps/web/.env` (real dev secrets) was being baked into the image
+- [x] `docker-compose.yml`: `migrate` / `seed` services now build `target: tools`
+- [x] **Gate (2026-12-12), all three CI jobs reproduced locally:** web — `lint` ✓ ·
+      `typecheck` ✓ · `test` 36/36 ✓ · `build` ✓; ai — `ruff` ✓ · `pytest` 31/31 ✓;
+      docker — web image ✓ · AI image ✓ · `compose config` ✓
+- [x] Image validated end-to-end: boots, runs `prisma migrate deploy` via the staged shim,
+      serves the standalone server; **auth+app smoke ALL PASSED** and **responsive 12/12**
+      against the production container; 0 broken symlinks, 0 `.env` files in the image
+
 ---
 
 ## 4. Testing strategy
